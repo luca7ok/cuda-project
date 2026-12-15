@@ -4,68 +4,121 @@
 #include <fstream>
 #include <iostream>
 #include <ratio>
-#include <utility>
 
 using std::chrono::duration;
 using std::chrono::high_resolution_clock;
 
+const int tileWidth = 256;
+
 __constant__ int gpuFilter[3][3];
 
-__global__ void saveBorders(const int* matrix, int* aboveRows, int* belowRows, int rows, int cols, int bandSize) {
+__global__ void saveBorders(const int* matrix, int* aboveRows, int* belowRows, int* leftCols, int* rightCols,
+                            int rows, int cols, int bandSize) {
     int band = blockIdx.y;
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
-
-    if (col >= cols) {
-        return;
-    }
+    int tile = band * gridDim.x + blockIdx.x;
+    int firstCol = blockIdx.x * tileWidth;
+    int col = firstCol + threadIdx.x;
 
     int firstRow = band * bandSize;
     int lastRow = min(firstRow + bandSize, rows) - 1;
     int aboveRow = max(firstRow - 1, 0);
     int belowRow = min(lastRow + 1, rows - 1);
 
-    aboveRows[band * cols + col] = matrix[aboveRow * cols + col];
-    belowRows[band * cols + col] = matrix[belowRow * cols + col];
+    if (col < cols) {
+        aboveRows[band * cols + col] = matrix[aboveRow * cols + col];
+        belowRows[band * cols + col] = matrix[belowRow * cols + col];
+    }
+
+    for (int row = firstRow + threadIdx.x; row <= lastRow; row += tileWidth) {
+        if (firstCol > 0) {
+            leftCols[tile * bandSize + row - firstRow] = matrix[row * cols + firstCol - 1];
+        }
+        if (firstCol + tileWidth < cols) {
+            rightCols[tile * bandSize + row - firstRow] = matrix[row * cols + firstCol + tileWidth];
+        }
+    }
 }
 
-__global__ void saveCurrent(const int* matrix, int* currentRows, int rows, int cols, int bandSize, int step) {
+__global__ void applyFilter(int* matrix, const int* aboveRows, const int* belowRows, const int* leftCols,
+                            const int* rightCols, int rows, int cols, int bandSize) {
+    __shared__ int tileRows[3][tileWidth + 2];
+
     int band = blockIdx.y;
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
-    int row = band * bandSize + step;
+    int tile = band * gridDim.x + blockIdx.x;
+    int firstCol = blockIdx.x * tileWidth;
+    int col = firstCol + threadIdx.x;
 
-    if (col >= cols || row >= rows) {
-        return;
+    int firstRow = band * bandSize;
+    int lastRow = min(firstRow + bandSize, rows) - 1;
+
+    bool inside = col < cols;
+    bool loadsLeft = threadIdx.x == 0 && firstCol > 0;
+    bool loadsRight = threadIdx.x == tileWidth - 1 && firstCol + tileWidth < cols;
+    int slot = threadIdx.x + 1;
+
+    int* above = tileRows[0];
+    int* current = tileRows[1];
+    int* below = tileRows[2];
+
+    if (inside) {
+        above[slot] = aboveRows[band * cols + col];
+        current[slot] = matrix[firstRow * cols + col];
+    }
+    if (loadsLeft) {
+        above[0] = aboveRows[band * cols + firstCol - 1];
+        current[0] = leftCols[tile * bandSize];
+    }
+    if (loadsRight) {
+        above[tileWidth + 1] = aboveRows[band * cols + firstCol + tileWidth];
+        current[tileWidth + 1] = rightCols[tile * bandSize];
     }
 
-    currentRows[band * cols + col] = matrix[row * cols + col];
-}
+    for (int row = firstRow; row <= lastRow; row++) {
+        if (row < lastRow) {
+            int nextIndex = tile * bandSize + row + 1 - firstRow;
+            if (inside) {
+                below[slot] = matrix[(row + 1) * cols + col];
+            }
+            if (loadsLeft) {
+                below[0] = leftCols[nextIndex];
+            }
+            if (loadsRight) {
+                below[tileWidth + 1] = rightCols[nextIndex];
+            }
+        } else {
+            if (inside) {
+                below[slot] = belowRows[band * cols + col];
+            }
+            if (loadsLeft) {
+                below[0] = belowRows[band * cols + firstCol - 1];
+            }
+            if (loadsRight) {
+                below[tileWidth + 1] = belowRows[band * cols + firstCol + tileWidth];
+            }
+        }
 
-__global__ void applyFilter(int* matrix, const int* aboveRows, const int* currentRows, const int* belowRows,
-                            int rows, int cols, int bandSize, int step) {
-    int band = blockIdx.y;
-    int col = blockIdx.x * blockDim.x + threadIdx.x;
-    int row = band * bandSize + step;
+        __syncthreads();
 
-    if (col >= cols || row >= rows) {
-        return;
+        if (inside) {
+            int sum = 0;
+
+            for (int filterCol = 0; filterCol < 3; filterCol++) {
+                int neighbor = min(max(col + filterCol - 1, 0), cols - 1) - firstCol + 1;
+                sum += above[neighbor] * gpuFilter[0][filterCol];
+                sum += current[neighbor] * gpuFilter[1][filterCol];
+                sum += below[neighbor] * gpuFilter[2][filterCol];
+            }
+
+            matrix[row * cols + col] = sum;
+        }
+
+        __syncthreads();
+
+        int* oldAbove = above;
+        above = current;
+        current = below;
+        below = oldAbove;
     }
-
-    int lastRow = min((band + 1) * bandSize, rows) - 1;
-
-    const int* above = aboveRows + band * cols;
-    const int* current = currentRows + band * cols;
-    const int* below = (row < lastRow) ? matrix + (row + 1) * cols : belowRows + band * cols;
-
-    int sum = 0;
-
-    for (int filterCol = 0; filterCol < 3; filterCol++) {
-        int neighbor = min(max(col + filterCol - 1, 0), cols - 1);
-        sum += above[neighbor] * gpuFilter[0][filterCol];
-        sum += current[neighbor] * gpuFilter[1][filterCol];
-        sum += below[neighbor] * gpuFilter[2][filterCol];
-    }
-
-    matrix[row * cols + col] = sum;
 }
 
 int main(int argc, char* argv[]) {
@@ -102,35 +155,33 @@ int main(int argc, char* argv[]) {
     int bandSize = std::atoi(argv[3]);
     bandSize = std::min(bandSize, rows);
     int bands = (rows + bandSize - 1) / bandSize;
+    int tilesPerRow = (cols + tileWidth - 1) / tileWidth;
 
     size_t matrixBytes = sizeof(int) * rows * cols;
-    size_t savedBytes = sizeof(int) * bands * cols;
+    size_t savedRowsBytes = sizeof(int) * bands * cols;
+    size_t savedColsBytes = sizeof(int) * bands * tilesPerRow * bandSize;
 
     int* gpuMatrix;
     int* gpuAbove;
-    int* gpuCurrent;
     int* gpuBelow;
+    int* gpuLeft;
+    int* gpuRight;
 
     cudaMalloc(&gpuMatrix, matrixBytes);
-    cudaMalloc(&gpuAbove, savedBytes);
-    cudaMalloc(&gpuCurrent, savedBytes);
-    cudaMalloc(&gpuBelow, savedBytes);
+    cudaMalloc(&gpuAbove, savedRowsBytes);
+    cudaMalloc(&gpuBelow, savedRowsBytes);
+    cudaMalloc(&gpuLeft, savedColsBytes);
+    cudaMalloc(&gpuRight, savedColsBytes);
 
     cudaMemcpy(gpuMatrix, matrix, matrixBytes, cudaMemcpyHostToDevice);
     cudaMemcpyToSymbol(gpuFilter, filter, sizeof(filter));
 
-    int threads = 256;
-    dim3 blocks((cols + threads - 1) / threads, bands);
+    dim3 blocks(tilesPerRow, bands);
 
     auto startTimeCompute = high_resolution_clock::now();
 
-    saveBorders<<<blocks, threads>>>(gpuMatrix, gpuAbove, gpuBelow, rows, cols, bandSize);
-
-    for (int step = 0; step < bandSize; step++) {
-        saveCurrent<<<blocks, threads>>>(gpuMatrix, gpuCurrent, rows, cols, bandSize, step);
-        applyFilter<<<blocks, threads>>>(gpuMatrix, gpuAbove, gpuCurrent, gpuBelow, rows, cols, bandSize, step);
-        std::swap(gpuAbove, gpuCurrent);
-    }
+    saveBorders<<<blocks, tileWidth>>>(gpuMatrix, gpuAbove, gpuBelow, gpuLeft, gpuRight, rows, cols, bandSize);
+    applyFilter<<<blocks, tileWidth>>>(gpuMatrix, gpuAbove, gpuBelow, gpuLeft, gpuRight, rows, cols, bandSize);
 
     cudaDeviceSynchronize();
 
@@ -140,8 +191,9 @@ int main(int argc, char* argv[]) {
 
     cudaFree(gpuMatrix);
     cudaFree(gpuAbove);
-    cudaFree(gpuCurrent);
     cudaFree(gpuBelow);
+    cudaFree(gpuLeft);
+    cudaFree(gpuRight);
 
     std::ofstream fileOut(argv[2]);
     for (int row = 0; row < rows; row++, fileOut << '\n') {
