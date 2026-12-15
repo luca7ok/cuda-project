@@ -1,0 +1,9 @@
+notes/
+build/
+input/
+output/
+.DS_Store
+.idea/
+.vscode/
+*.o
+*.out
