@@ -10,20 +10,20 @@ mkdir -p build output results input
 g++ -O2 -std=c++17 -o build/main_seq src/main_seq.cpp
 nvcc -O2 -arch=native -o build/main src/main.cu
 
-echo "name,matrix,band_rows,avg_compute_ms,speedup,gpu,cpu" > $RESULTS
+echo "name,matrix,bands,avg_compute_ms,speedup,gpu,cpu" > $RESULTS
 
 run() {
     PROGRAM=$1
     NAME=$2
-    BAND=$3
+    BANDS=$3
     OUTPUT=output/output_$NAME.txt
 
     echo ""
-    echo "n=$N m=$M k=$K: $NAME band=$BAND"
+    echo "n=$N m=$M k=$K: $NAME bands=$BANDS"
 
     VALUES=""
     for i in $(seq 1 10); do
-        result=$($PROGRAM $INPUT $OUTPUT $BAND)
+        result=$($PROGRAM $INPUT $OUTPUT $BANDS)
 
         if [ "$NAME" != "seq" ] && ! cmp -s $OUTPUT output/output_seq.txt; then
             echo "run $i: $OUTPUT differs from output/output_seq.txt"
@@ -43,7 +43,7 @@ run() {
         SPEEDUP=$(awk -v s=$SEQ_AVG -v a=$AVG 'BEGIN { printf("%.2f", s / a) }')
     fi
 
-    echo "$NAME,\"n=$N, m=$M, k=$K\",$BAND,$AVG,$SPEEDUP,$GPU,$CPU" >> $RESULTS
+    echo "$NAME,\"n=$N, m=$M, k=$K\",$BANDS,$AVG,$SPEEDUP,$GPU,$CPU" >> $RESULTS
 }
 
 for case in "10 10 3" "100 100 3" "1000 1000 3" "10000 10000 3"; do
@@ -54,8 +54,8 @@ for case in "10 10 3" "100 100 3" "1000 1000 3" "10000 10000 3"; do
 
     run build/main_seq seq
 
-    for band in 16 64 256; do
-        run build/main cuda $band
+    for bands in 16 64 256; do
+        run build/main cuda $bands
     done
 
     echo "" >> $RESULTS

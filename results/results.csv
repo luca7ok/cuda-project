@@ -1,21 +1,21 @@
-name,matrix,band_rows,avg_compute_ms,speedup,gpu,cpu
-seq,"n=10, m=10, k=3",,0.0007,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=10, m=10, k=3",16,0.0238,0.03,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=10, m=10, k=3",64,0.0383,0.02,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=10, m=10, k=3",256,0.0253,0.03,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+name,matrix,bands,avg_compute_ms,speedup,gpu,cpu
+seq,"n=10, m=10, k=3",,0.0008,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=10, m=10, k=3",16,0.0215,0.04,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=10, m=10, k=3",64,0.0218,0.04,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=10, m=10, k=3",256,0.0212,0.04,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
 
-seq,"n=100, m=100, k=3",,0.0368,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=100, m=100, k=3",16,0.0256,1.44,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=100, m=100, k=3",64,0.0376,0.98,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=100, m=100, k=3",256,0.0487,0.76,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+seq,"n=100, m=100, k=3",,0.0378,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=100, m=100, k=3",16,0.0458,0.83,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=100, m=100, k=3",64,0.0250,1.51,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=100, m=100, k=3",256,0.0258,1.47,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
 
-seq,"n=1000, m=1000, k=3",,3.5790,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=1000, m=1000, k=3",16,0.0567,63.12,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=1000, m=1000, k=3",64,0.0688,52.02,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=1000, m=1000, k=3",256,0.1606,22.29,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+seq,"n=1000, m=1000, k=3",,3.5483,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=1000, m=1000, k=3",16,0.0701,50.62,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=1000, m=1000, k=3",64,0.0678,52.33,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=1000, m=1000, k=3",256,0.0868,40.88,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
 
-seq,"n=10000, m=10000, k=3",,353.6720,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=10000, m=10000, k=3",16,3.5329,100.11,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=10000, m=10000, k=3",64,3.1410,112.60,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
-cuda,"n=10000, m=10000, k=3",256,3.6215,97.66,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+seq,"n=10000, m=10000, k=3",,342.9871,,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=10000, m=10000, k=3",16,6.7053,51.15,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=10000, m=10000, k=3",64,6.4833,52.90,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
+cuda,"n=10000, m=10000, k=3",256,6.6669,51.45,NVIDIA GeForce RTX 3060,12th Gen Intel(R) Core(TM) i5-12400F
 
